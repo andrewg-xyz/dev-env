@@ -10,7 +10,13 @@ prSections:
 
 issuesSections:
   - title: assigned
-    filters: is:open assignee:@me -label:epic
+    filters: is:open assignee:@me
+  
+  - title: created
+    filters: is:open author:@me
+    
+  - title: involved
+    filters: is:open involves:@me -author:@me
 
 defaults:
   layout:
