@@ -43,3 +43,7 @@ fpath=(/Users/andrewgreene/.docker/completions $fpath)
 autoload -Uz compinit
 compinit
 # End of Docker CLI completions
+
+# Added by Antigravity
+export PATH="/Users/andrewgreene/.antigravity/antigravity/bin:$PATH"
+export PATH="$HOME/.local/bin:$PATH"
