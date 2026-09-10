@@ -108,7 +108,6 @@ end)
 hs.hotkey.bind(mash, 'k', function()
     hs.window.focusedWindow():move(units.mid50, nil, true)
 end)
-
 hs.hotkey.bind(mash, 'l', function()
     hs.window.focusedWindow():move(units.right25, nil, true)
 end)

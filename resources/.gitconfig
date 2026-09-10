@@ -8,6 +8,7 @@
         sort = -committerdate
 [tag]
         sort = version:refname
+	gpgSign = true
 [diff]
         algorithm = histogram
         colorMoved = plain
@@ -21,3 +22,22 @@
         all = true
 [pull]
         rebase = true
+[user]
+	signingkey = AC90724296D36EC9
+[commit]
+	gpgsign = true
+[hook "hk-pre-commit"]
+	command = test \"${HK:-1}\" = \"0\" || /opt/homebrew/bin/mise x hk -- hk run pre-commit --from-hook --staged
+	event = pre-commit
+[alias]
+	dft = difftool --no-prompt --tool=difft HEAD~1 HEAD
+	dftm = difftool --no-prompt --tool=difft origin/main
+[difftool "difft"]
+	cmd = difft \"$LOCAL\" \"$REMOTE\"
+[difftool]
+	prompt = false
+[filter "lfs"]
+	required = true
+	clean = git-lfs clean -- %f
+	smudge = git-lfs smudge -- %f
+	process = git-lfs filter-process

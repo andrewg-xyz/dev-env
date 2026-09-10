@@ -1,0 +1,70 @@
+#!/bin/zsh
+
+set -euo pipefail
+
+readonly ROUTE_TABLE_CMD=(netstat -rn -f inet)
+readonly TUNNEL_ROUTES=("0/1:0.0.0.0/1" "128.0/1:128.0.0.0/1")
+
+current_default_gateway() {
+  route -n get default 2>/dev/null | awk '/gateway:/ { print $2 }'
+}
+
+route_details() {
+  local destination="$1"
+  "${ROUTE_TABLE_CMD[@]}" | awk -v destination="$destination" '
+    $1 == destination {
+      print $2, $4
+      found = 1
+    }
+    END {
+      exit(found ? 0 : 1)
+    }
+  '
+}
+
+echo "Default gateway: $(current_default_gateway)"
+echo "Checking for VPN catch-all routes..."
+
+found_routes=0
+
+for route_spec in "${TUNNEL_ROUTES[@]}"; do
+  display_destination="${route_spec%%:*}"
+  cidr_destination="${route_spec##*:}"
+
+  if details=$(route_details "${display_destination}"); then
+    gateway="${details%% *}"
+    interface="${details##* }"
+
+    if [[ "${interface}" == utun* ]]; then
+      echo "Found ${display_destination} via ${gateway} on ${interface}"
+      found_routes=1
+    else
+      echo "Skipping ${display_destination}; present on ${interface}, not a VPN utun interface"
+    fi
+  else
+    echo "Route ${display_destination} is not present"
+  fi
+done
+
+if [[ "${found_routes}" -eq 0 ]]; then
+  echo "No VPN catch-all routes found. Nothing to change."
+  exit 0
+fi
+
+echo "Removing VPN catch-all routes so public traffic returns to the local gateway..."
+
+for route_spec in "${TUNNEL_ROUTES[@]}"; do
+  display_destination="${route_spec%%:*}"
+  cidr_destination="${route_spec##*:}"
+
+  if details=$(route_details "${display_destination}"); then
+    interface="${details##* }"
+
+    if [[ "${interface}" == utun* ]]; then
+      echo "Deleting ${cidr_destination}..."
+      sudo route -n delete -net "${cidr_destination}"
+    fi
+  fi
+done
+
+echo "Done. Specific VPN routes remain in place; public traffic should use the local default route again."
