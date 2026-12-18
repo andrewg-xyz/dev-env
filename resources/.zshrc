@@ -53,7 +53,7 @@ alias m='uds zarf tools monitor --headless'
 alias aiu='npx codeburn'
 
 # uds-registry
-alias cdr='cd $HOME/projects/registry-is-life'
+alias cdp='cd $HOME/projects'
 
 [[ -f ~/.aliases ]] && source ~/.aliases
 # The following lines have been added by Docker Desktop to enable Docker CLI completions.
