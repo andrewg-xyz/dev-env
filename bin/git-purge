@@ -1,42 +1,33 @@
-#!/bin/bash
-# https://www.axllent.org/docs/purge-files-from-git/
+#!/bin/zsh
+# Remove files/folders from the entire history of the current repo.
+# Uses git-filter-repo (brew "git-filter-repo"), the replacement git recommends for filter-branch.
+set -euo pipefail
 
-if [ "$#" -lt 1 ]; then
-    echo "Usage: git-purge.sh <file/folder> [<file/folder>]"
-    exit 2
+usage() {
+  echo "Usage: git-purge [-f] <file/folder> [<file/folder>...]"
+  echo "  -f  run even if this isn't a fresh clone (filter-repo's safety check)"
+  echo "Rewrites every branch and tag. Afterwards: git push --force --all && git push --force --tags"
+}
+
+force=()
+[[ "${1:-}" == "-h" || "${1:-}" == "--help" ]] && { usage; exit 0; }
+[[ "${1:-}" == "-f" ]] && { force=(--force); shift; }
+(( $# >= 1 )) || { usage; exit 2; }
+
+command -v git-filter-repo >/dev/null 2>&1 || { echo "git-filter-repo not found: brew install git-filter-repo" >&2; exit 1; }
+git rev-parse --show-toplevel >/dev/null || exit 1
+cd "$(git rev-parse --show-toplevel)"
+
+paths=()
+for p in "$@"; do paths+=(--path "${p%/}"); done
+
+# filter-repo removes 'origin' to stop an accidental push of old history; put it back.
+origin="$(git remote get-url origin 2>/dev/null || true)"
+
+git filter-repo --invert-paths "${paths[@]}" "${force[@]}"
+
+if [[ -n "$origin" ]] && ! git remote get-url origin >/dev/null 2>&1; then
+  git remote add origin "$origin"
+  echo "Restored remote origin: $origin"
 fi
-
-if [ "$1" == "-h" ]; then
-    echo "Usage: git-purge.sh <file/folder> [<file/folder>]"
-    exit
-fi
-
-echo "" > /tmp/gitignore
-
-while [ -n "$1" ]; do
-    FILENAME="$1"
-    
-    # Remove from all commits, then remove the refs to the old commits
-    FILTER_BRANCH_SQUELCH_WARNING=1 \
-    git filter-branch --index-filter 'git rm -rf --cached --ignore-unmatch '"${FILENAME}" --prune-empty --tag-name-filter cat -- --all
-    git for-each-ref --format="%(refname)" refs/original/ | xargs -n 1 git update-ref -d
-    
-    # # Ensure all old refs are fully removed
-    rm -Rf .git/logs .git/refs/original
-    
-    # # Perform a garbage collection to remove commits with no refs
-    git gc --prune=all --aggressive
-    
-    echo "/$FILENAME" >> /tmp/gitignore
-    
-    rm -rf "$FILENAME"
-    shift;
-done
-
-# cat /tmp/gitignore >> .gitignore
-
-# git add .gitignore
-# git commit -m "Add paths to .gitignore"
-
-# Compress local database
-git reflog expire --expire=now --all && git gc --prune=now --aggressive 2> /dev/null
+echo "Done. Review, then: git push --force --all && git push --force --tags"

@@ -1,31 +1,27 @@
-[include]
-	path = ~/.gitconfig.private
+# Shared git config, linked to ~/.gitconfig by configure.sh.
+# Identity and signing live in ~/.gitconfig.private (written by bin/git-setup).
+# Don't run `git config --global` for those: it would write into this repo.
 [init]
 	defaultBranch = main
 [column]
-        ui = auto
+	ui = auto
 [branch]
-        sort = -committerdate
+	sort = -committerdate
 [tag]
-        sort = version:refname
-	gpgSign = true
+	sort = version:refname
 [diff]
-        algorithm = histogram
-        colorMoved = plain
-        mnemonicPrefix = true
-        renames = true
+	algorithm = histogram
+	colorMoved = plain
+	mnemonicPrefix = true
+	renames = true
 [push]
-        default = simple
-        autoSetupRemote = true
+	default = simple
+	autoSetupRemote = true
 [fetch]
-        prune = true
-        all = true
+	prune = true
+	all = true
 [pull]
-        rebase = true
-[user]
-	signingkey = AC90724296D36EC9
-[commit]
-	gpgsign = true
+	rebase = true
 [hook "hk-pre-commit"]
 	command = test \"${HK:-1}\" = \"0\" || /opt/homebrew/bin/mise x hk -- hk run pre-commit --from-hook --staged
 	event = pre-commit
@@ -41,3 +37,6 @@
 	clean = git-lfs clean -- %f
 	smudge = git-lfs smudge -- %f
 	process = git-lfs filter-process
+# Last, so machine-specific settings override the shared ones above
+[include]
+	path = ~/.gitconfig.private

@@ -1,0 +1,84 @@
+#!/bin/zsh
+# Writes ~/.gitconfig.private: git identity and commit signing for this machine.
+# ~/.gitconfig (shared, from this repo) includes it. Safe to re-run.
+set -euo pipefail
+
+private=~/.gitconfig.private
+
+ask() { # ask <var> <prompt> [default]
+  local reply
+  read "reply?$2${3:+ [$3]}: "
+  typeset -g "$1=${reply:-${3:-}}"
+}
+
+current() { git config --file "$private" "$1" 2>/dev/null || true; }
+
+ask name  "Git user name"  "$(current user.name)"
+ask email "Git user email" "$(current user.email)"
+[[ -n "$name" && -n "$email" ]] || { echo "name and email are required" >&2; exit 1; }
+
+echo "Commit signing: 1) SSH key (recommended)  2) GPG key  3) none"
+ask mode "Choose" 1
+
+tmp="$(mktemp)"
+trap 'rm -f "$tmp"' EXIT
+cfg() { git config --file "$tmp" "$@"; }
+
+cfg user.name "$name"
+cfg user.email "$email"
+
+pubkey=""
+case "$mode" in
+  1)
+    ask key "SSH key" ~/.ssh/id_ed25519
+    key="${key/#\~/$HOME}"
+    if [[ ! -f "$key" ]]; then
+      echo "Generating $key..."
+      mkdir -p "${key:h}" && chmod 700 "${key:h}"
+      ssh-keygen -t ed25519 -C "$email" -f "$key"
+    fi
+    pubkey="$key.pub"
+    signers=~/.config/git/allowed_signers
+    mkdir -p "${signers:h}"
+    touch "$signers"
+    entry="$email namespaces=\"git\" $(cut -d' ' -f1,2 "$pubkey")"
+    grep -qxF "$entry" "$signers" || echo "$entry" >> "$signers"
+    cfg gpg.format ssh
+    cfg user.signingkey "$pubkey"
+    cfg gpg.ssh.allowedSignersFile "$signers"
+    cfg commit.gpgsign true
+    cfg tag.gpgSign true
+    ;;
+  2)
+    gpg --list-secret-keys --keyid-format=long
+    ask keyid "GPG key id (gpg --full-generate-key to make one)" "$(current user.signingkey)"
+    [[ -n "$keyid" ]] || { echo "a key id is required for GPG signing" >&2; exit 1; }
+    cfg gpg.format openpgp
+    cfg user.signingkey "$keyid"
+    cfg commit.gpgsign true
+    cfg tag.gpgSign true
+    ;;
+  *)
+    cfg commit.gpgsign false
+    ;;
+esac
+
+if [[ -f "$private" ]] && ! cmp -s "$tmp" "$private"; then
+  cp "$private" "$private.bak"
+  echo "Previous config saved to $private.bak"
+fi
+mv "$tmp" "$private"
+trap - EXIT
+echo "Wrote $private:"
+sed 's/^/  /' "$private"
+
+if [[ -n "$pubkey" ]] && command -v gh >/dev/null 2>&1; then
+  ask upload "Add $pubkey to GitHub with gh (authentication + signing)? [y/N]" ""
+  if [[ "$upload" == [yY]* ]]; then
+    gh auth status >/dev/null 2>&1 || gh auth login --git-protocol ssh --skip-ssh-key
+    gh auth refresh -h github.com -s admin:public_key,admin:ssh_signing_key
+    title="$(scutil --get ComputerName 2>/dev/null || hostname)"
+    gh ssh-key add "$pubkey" --type authentication --title "$title" || true
+    gh ssh-key add "$pubkey" --type signing --title "$title" || true
+  fi
+fi
