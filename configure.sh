@@ -57,10 +57,29 @@ link() {
 }
 
 echo "Linking dotfiles..."
-link resources/.zshrc             ~/.zshrc
 link resources/init.lua           ~/.hammerspoon/init.lua
 link resources/.gitconfig         ~/.gitconfig
 link resources/buzzbert/.aliases  ~/.aliases
+
+# ~/.zshrc is a real file that sources the repo's, not a symlink: installers
+# (Claude Code, Docker, pnpm...) append to or rewrite ~/.zshrc, which breaks a link.
+zsh_source="source \"$repo/resources/.zshrc\""
+if ! grep -qsxF "$zsh_source" ~/.zshrc; then
+  if [[ -L ~/.zshrc ]]; then
+    rm ~/.zshrc
+  elif [[ -e ~/.zshrc ]]; then
+    mv ~/.zshrc ~/.zshrc.bak
+    echo "...moved existing ~/.zshrc to ~/.zshrc.bak"
+  fi
+  printf '%s\n%s\n' "# Shell config lives in dev-env; installers may append below." "$zsh_source" > ~/.zshrc
+  echo "...wrote ~/.zshrc (sources $repo/resources/.zshrc)"
+else
+  echo "...~/.zshrc already sources the repo"
+fi
+
+echo "Starting Hammerspoon..."
+open -a Hammerspoon  # init.lua enables launch at login
+echo "...grant Accessibility if prompted: System Settings > Privacy & Security > Accessibility"
 
 echo "Checking git identity..."
 if [[ ! -f ~/.gitconfig.private ]]; then

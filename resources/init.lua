@@ -1,3 +1,4 @@
+hs.autoLaunch(true) -- start at login
 hs.window.animationDuration = 0
 units = {
     right50 = {
