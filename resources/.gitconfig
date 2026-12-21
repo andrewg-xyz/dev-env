@@ -32,6 +32,13 @@
 	cmd = difft \"$LOCAL\" \"$REMOTE\"
 [difftool]
 	prompt = false
+# HTTPS auth to GitHub via the gh CLI (`gh auth login`); the empty helper clears osxkeychain
+[credential "https://github.com"]
+	helper =
+	helper = !/opt/homebrew/bin/gh auth git-credential
+[credential "https://gist.github.com"]
+	helper =
+	helper = !/opt/homebrew/bin/gh auth git-credential
 [filter "lfs"]
 	required = true
 	clean = git-lfs clean -- %f

@@ -72,10 +72,18 @@ trap - EXIT
 echo "Wrote $private:"
 sed 's/^/  /' "$private"
 
-if [[ -n "$pubkey" ]] && command -v gh >/dev/null 2>&1; then
+command -v gh >/dev/null 2>&1 || { echo "gh not installed: skipping GitHub login"; exit 0; }
+
+# git uses gh for HTTPS credentials (see the [credential] blocks in ~/.gitconfig)
+if ! gh auth status -h github.com >/dev/null 2>&1; then
+  echo "Logging in to GitHub with gh (used for git push/pull over HTTPS)..."
+  gh auth login -h github.com --git-protocol https --skip-ssh-key --web
+fi
+gh config set -h github.com git_protocol https
+
+if [[ -n "$pubkey" ]]; then
   ask upload "Add $pubkey to GitHub with gh (authentication + signing)? [y/N]" ""
   if [[ "$upload" == [yY]* ]]; then
-    gh auth status >/dev/null 2>&1 || gh auth login --git-protocol ssh --skip-ssh-key
     gh auth refresh -h github.com -s admin:public_key,admin:ssh_signing_key
     title="$(scutil --get ComputerName 2>/dev/null || hostname)"
     gh ssh-key add "$pubkey" --type authentication --title "$title" || true
